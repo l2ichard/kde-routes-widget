@@ -1,0 +1,168 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+Kirigami.FormLayout {
+    id: page
+
+    // Credentials/route text are stored outside Plasma's own config store
+    // in a separate Settings file (see RoutesSettings.qml), independent of
+    // the plasmoid.configuration below.
+    RoutesSettings {
+        id: credentials
+    }
+
+    Kirigami.Separator {
+        Kirigami.FormData.isSection: true
+        Kirigami.FormData.label: i18n("Route")
+    }
+
+    QQC2.TextField {
+        id: originField
+        Kirigami.FormData.label: i18n("From:")
+        placeholderText: i18n("e.g. 221B Baker Street, London")
+        text: credentials.origin
+        onTextChanged: credentials.origin = text
+    }
+
+    QQC2.TextField {
+        id: destinationField
+        Kirigami.FormData.label: i18n("To:")
+        placeholderText: i18n("e.g. 10 Downing Street, London")
+        text: credentials.destination
+        onTextChanged: credentials.destination = text
+    }
+
+    RowLayout {
+        Kirigami.FormData.label: i18n("Google Maps API key:")
+
+        QQC2.TextField {
+            id: apiKeyField
+            Layout.fillWidth: true
+            echoMode: showApiKeyButton.checked ? TextInput.Normal : TextInput.Password
+            text: credentials.apiKey
+            onTextChanged: credentials.apiKey = text
+            placeholderText: i18n("Requires the Routes API to be enabled")
+        }
+
+        QQC2.ToolButton {
+            id: showApiKeyButton
+            checkable: true
+            icon.name: checked ? "visibility" : "hint"
+            QQC2.ToolTip.text: checked ? i18n("Hide API key") : i18n("Show API key")
+            QQC2.ToolTip.visible: hovered
+        }
+    }
+
+    QQC2.ComboBox {
+        id: travelModeCombo
+        Kirigami.FormData.label: i18n("Travel mode:")
+        textRole: "text"
+        model: [
+            { value: "DRIVE", text: i18n("Driving") },
+            { value: "WALK", text: i18n("Walking") },
+            { value: "BICYCLE", text: i18n("Bicycling") },
+            { value: "TWO_WHEELER", text: i18n("Motorcycle / scooter") },
+            { value: "TRANSIT", text: i18n("Public transit") }
+        ]
+        Component.onCompleted: {
+            for (var i = 0; i < model.length; i++) {
+                if (model[i].value === plasmoid.configuration.travelMode) {
+                    currentIndex = i;
+                    break;
+                }
+            }
+        }
+        onActivated: {
+            plasmoid.configuration.travelMode = model[currentIndex].value;
+        }
+    }
+
+    Kirigami.Separator {
+        Kirigami.FormData.isSection: true
+        Kirigami.FormData.label: i18n("Polling")
+    }
+
+    QQC2.SpinBox {
+        id: refreshIntervalSpin
+        Kirigami.FormData.label: i18n("Refresh every (minutes):")
+        from: 1
+        to: 180
+        value: plasmoid.configuration.refreshIntervalMinutes
+        onValueModified: plasmoid.configuration.refreshIntervalMinutes = value
+    }
+
+    RowLayout {
+        Kirigami.FormData.label: i18n("Active time window:")
+
+        QQC2.TextField {
+            id: windowStartField
+            placeholderText: "07:00"
+            inputMask: "99:99"
+            text: plasmoid.configuration.windowStart
+            onEditingFinished: plasmoid.configuration.windowStart = text
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+        }
+
+        QQC2.Label {
+            text: i18n("to")
+        }
+
+        QQC2.TextField {
+            id: windowEndField
+            placeholderText: "19:00"
+            inputMask: "99:99"
+            text: plasmoid.configuration.windowEnd
+            onEditingFinished: plasmoid.configuration.windowEnd = text
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+        }
+    }
+
+    RowLayout {
+        Kirigami.FormData.label: i18n("Active days:")
+
+        QQC2.CheckBox {
+            id: mondayCheck
+            text: i18n("Mon")
+            checked: plasmoid.configuration.activeMonday
+            onToggled: plasmoid.configuration.activeMonday = checked
+        }
+        QQC2.CheckBox {
+            id: tuesdayCheck
+            text: i18n("Tue")
+            checked: plasmoid.configuration.activeTuesday
+            onToggled: plasmoid.configuration.activeTuesday = checked
+        }
+        QQC2.CheckBox {
+            id: wednesdayCheck
+            text: i18n("Wed")
+            checked: plasmoid.configuration.activeWednesday
+            onToggled: plasmoid.configuration.activeWednesday = checked
+        }
+        QQC2.CheckBox {
+            id: thursdayCheck
+            text: i18n("Thu")
+            checked: plasmoid.configuration.activeThursday
+            onToggled: plasmoid.configuration.activeThursday = checked
+        }
+        QQC2.CheckBox {
+            id: fridayCheck
+            text: i18n("Fri")
+            checked: plasmoid.configuration.activeFriday
+            onToggled: plasmoid.configuration.activeFriday = checked
+        }
+        QQC2.CheckBox {
+            id: saturdayCheck
+            text: i18n("Sat")
+            checked: plasmoid.configuration.activeSaturday
+            onToggled: plasmoid.configuration.activeSaturday = checked
+        }
+        QQC2.CheckBox {
+            id: sundayCheck
+            text: i18n("Sun")
+            checked: plasmoid.configuration.activeSunday
+            onToggled: plasmoid.configuration.activeSunday = checked
+        }
+    }
+}

@@ -1,0 +1,321 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import org.kde.coreaddons as KCoreAddons
+
+import "routesapi.js" as RoutesApi
+import "pollingwindow.js" as PollingWindow
+
+PlasmoidItem {
+    id: root
+
+    // ---- Widget state -----------------------------------------------
+    // "idle"    -> not configured yet, or outside polling window
+    // "loading" -> a request is in flight
+    // "ok"      -> we have a successful, current result
+    // "error"   -> last request failed
+    property string state: "idle"
+    property int lastDurationSeconds: 0
+    property int lastDistanceMeters: 0
+    property var lastUpdated: null
+    property string lastErrorMessage: ""
+
+    readonly property bool isConfigured: credentials.apiKey.length > 0
+        && credentials.origin.length > 0
+        && credentials.destination.length > 0
+
+    Plasmoid.icon: "routeplanning"
+    Plasmoid.title: i18n("Commute Time")
+    toolTipMainText: i18n("Commute Time")
+    toolTipSubText: compactLabelText()
+
+    RoutesSettings {
+        id: credentials
+    }
+
+    // ---- Fetch logic ---------------------------------------------------
+
+    function fetchNow() {
+        if (!root.isConfigured) {
+            root.state = "idle";
+            return;
+        }
+
+        root.state = "loading";
+
+        RoutesApi.computeRoute({
+            apiKey: credentials.apiKey,
+            origin: credentials.origin,
+            destination: credentials.destination,
+            travelMode: plasmoid.configuration.travelMode
+        }, function (result) {
+            root.lastDurationSeconds = result.durationSeconds;
+            root.lastDistanceMeters = result.distanceMeters;
+            root.lastUpdated = new Date();
+            root.state = "ok";
+        }, function (error) {
+            root.lastErrorMessage = error.message;
+            root.state = "error";
+        });
+    }
+
+    function refreshAndResetTimer() {
+        refreshTimer.stop();
+        fetchNow();
+        refreshTimer.start();
+    }
+
+    function compactLabelText() {
+        if (!root.isConfigured) {
+            return i18n("Not configured");
+        }
+        if (root.state === "loading" && root.lastUpdated === null) {
+            return i18n("Loading…");
+        }
+        if (root.state === "error" && root.lastUpdated === null) {
+            return i18n("Error");
+        }
+        if (root.state === "idle") {
+            return "—";
+        }
+        return formatDuration(root.lastDurationSeconds);
+    }
+
+    function formatDuration(totalSeconds) {
+        var totalMinutes = Math.round(totalSeconds / 60);
+        var hours = Math.floor(totalMinutes / 60);
+        var minutes = totalMinutes % 60;
+        if (hours > 0) {
+            return i18n("%1 h %2 min", hours, minutes);
+        }
+        return i18n("%1 min", minutes);
+    }
+
+    function formatDistance(meters) {
+        return KCoreAddons.Format.formatDistance(meters, KCoreAddons.FormatTypes.LocaleDistanceUnits);
+    }
+
+    function formatLastUpdated() {
+        if (root.lastUpdated === null) {
+            return i18n("Never");
+        }
+        return KCoreAddons.Format.formatRelativeDateTime(root.lastUpdated, Locale.ShortFormat);
+    }
+
+    // ---- Polling window gating ------------------------------------------
+
+    function currentlyInWindow() {
+        return PollingWindow.isWithinWindow({
+            windowStart: plasmoid.configuration.windowStart,
+            windowEnd: plasmoid.configuration.windowEnd,
+            activeMonday: plasmoid.configuration.activeMonday,
+            activeTuesday: plasmoid.configuration.activeTuesday,
+            activeWednesday: plasmoid.configuration.activeWednesday,
+            activeThursday: plasmoid.configuration.activeThursday,
+            activeFriday: plasmoid.configuration.activeFriday,
+            activeSaturday: plasmoid.configuration.activeSaturday,
+            activeSunday: plasmoid.configuration.activeSunday
+        });
+    }
+
+    property bool wasInWindow: false
+
+    function checkWindowTransition() {
+        var nowInWindow = root.currentlyInWindow();
+
+        if (nowInWindow && !root.wasInWindow) {
+            // Window just opened: fetch immediately and (re)start the interval timer.
+            root.wasInWindow = true;
+            if (root.isConfigured) {
+                refreshTimer.stop();
+                fetchNow();
+                refreshTimer.start();
+            }
+        } else if (!nowInWindow && root.wasInWindow) {
+            // Window just closed: go idle, stop polling.
+            root.wasInWindow = false;
+            refreshTimer.stop();
+            root.state = "idle";
+        } else if (!nowInWindow) {
+            root.state = "idle";
+        }
+    }
+
+    // Minute-granularity check for window open/close transitions.
+    Timer {
+        id: windowCheckTimer
+        interval: 60000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.checkWindowTransition()
+    }
+
+    // Regular polling interval, only active while inside the window.
+    Timer {
+        id: refreshTimer
+        interval: Math.max(1, plasmoid.configuration.refreshIntervalMinutes) * 60000
+        running: false
+        repeat: true
+        onTriggered: root.fetchNow()
+    }
+
+    Component.onCompleted: {
+        root.wasInWindow = root.currentlyInWindow();
+        if (root.wasInWindow && root.isConfigured) {
+            fetchNow();
+            refreshTimer.start();
+        }
+    }
+
+    // ---- Compact representation -----------------------------------------
+
+    compactRepresentation: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+
+        Kirigami.Icon {
+            source: root.Plasmoid.icon
+            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+        }
+
+        Kirigami.Icon {
+            source: "state-warning-symbolic"
+            visible: root.state === "error"
+            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+        }
+
+        PlasmaComponents3.Label {
+            text: root.compactLabelText()
+            visible: root.Plasmoid.formFactor !== PlasmaCore.Types.Vertical
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.expanded = !root.expanded
+        }
+    }
+
+    // ---- Full representation --------------------------------------------
+
+    fullRepresentation: ColumnLayout {
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 18
+        Layout.minimumHeight: implicitHeight
+        spacing: Kirigami.Units.smallSpacing
+
+        // Not configured yet.
+        ColumnLayout {
+            visible: !root.isConfigured
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.largeSpacing
+
+            Kirigami.Icon {
+                source: "configure"
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Kirigami.Units.iconSizes.large
+                Layout.preferredHeight: Kirigami.Units.iconSizes.large
+            }
+
+            PlasmaComponents3.Label {
+                text: i18n("This widget is not configured yet.")
+                Layout.alignment: Qt.AlignHCenter
+                horizontalAlignment: Text.AlignHCenter
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+
+            PlasmaComponents3.Button {
+                text: i18n("Configure…")
+                icon.name: "configure"
+                Layout.alignment: Qt.AlignHCenter
+                onClicked: plasmoid.internalAction("configure").trigger()
+            }
+        }
+
+        // Configured: show details.
+        Kirigami.FormLayout {
+            visible: root.isConfigured
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.largeSpacing
+
+            PlasmaComponents3.Label {
+                Kirigami.FormData.label: i18n("From:")
+                text: credentials.origin
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            PlasmaComponents3.Label {
+                Kirigami.FormData.label: i18n("To:")
+                text: credentials.destination
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            RowLayout {
+                Kirigami.FormData.label: i18n("Duration:")
+
+                PlasmaComponents3.Label {
+                    text: root.state === "idle" ? "—" : root.formatDuration(root.lastDurationSeconds)
+                    font.bold: true
+                }
+
+                PlasmaComponents3.BusyIndicator {
+                    running: root.state === "loading"
+                    visible: running
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                }
+            }
+
+            PlasmaComponents3.Label {
+                Kirigami.FormData.label: i18n("Distance:")
+                text: root.lastUpdated === null ? "—" : root.formatDistance(root.lastDistanceMeters)
+            }
+
+            PlasmaComponents3.Label {
+                Kirigami.FormData.label: i18n("Last updated:")
+                text: root.formatLastUpdated()
+            }
+
+            PlasmaComponents3.Label {
+                Kirigami.FormData.label: i18n("Status:")
+                text: {
+                    if (root.state === "idle") return i18n("Outside polling window");
+                    if (root.state === "error") return i18n("Error");
+                    if (root.state === "loading" && root.lastUpdated === null) return i18n("Loading…");
+                    return i18n("OK");
+                }
+                color: root.state === "error" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+            }
+
+            PlasmaComponents3.Label {
+                visible: root.state === "error"
+                Kirigami.FormData.label: i18n("Error details:")
+                text: root.lastErrorMessage
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+                color: Kirigami.Theme.negativeTextColor
+            }
+        }
+
+        RowLayout {
+            Layout.alignment: Qt.AlignRight
+            Layout.margins: Kirigami.Units.smallSpacing
+            visible: root.isConfigured
+
+            PlasmaComponents3.ToolButton {
+                icon.name: "view-refresh"
+                text: i18n("Refresh")
+                enabled: root.currentlyInWindow()
+                onClicked: root.refreshAndResetTimer()
+            }
+        }
+    }
+}
