@@ -29,7 +29,18 @@ PlasmoidItem {
         && credentials.origin.length > 0
         && credentials.destination.length > 0
 
-    Plasmoid.icon: "routeplanning"
+    readonly property string travelModeIcon: {
+        switch (plasmoid.configuration.travelMode) {
+            case "DRIVE":       return "car";
+            case "WALK":        return "user";
+            case "BICYCLE":     return "roll";
+            case "TWO_WHEELER": return "speedometer";
+            case "TRANSIT":     return "gps";
+            default:            return "routeplanning";
+        }
+    }
+
+    Plasmoid.icon: travelModeIcon
     Plasmoid.title: i18n("Commute Time")
     toolTipMainText: i18n("Commute Time")
     toolTipSubText: compactLabelText()
@@ -98,13 +109,6 @@ PlasmoidItem {
 
     function formatDistance(meters) {
         return KCoreAddons.Format.formatDistance(meters, KCoreAddons.FormatTypes.LocaleDistanceUnits);
-    }
-
-    function formatLastUpdated() {
-        if (root.lastUpdated === null) {
-            return i18n("Never");
-        }
-        return KCoreAddons.Format.formatRelativeDateTime(root.lastUpdated, Locale.ShortFormat);
     }
 
     // ---- Polling window gating ------------------------------------------
@@ -244,20 +248,6 @@ PlasmoidItem {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing
 
-            PlasmaComponents3.Label {
-                Kirigami.FormData.label: i18n("From:")
-                text: credentials.origin
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-
-            PlasmaComponents3.Label {
-                Kirigami.FormData.label: i18n("To:")
-                text: credentials.destination
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-
             RowLayout {
                 Kirigami.FormData.label: i18n("Duration:")
 
@@ -277,11 +267,6 @@ PlasmoidItem {
             PlasmaComponents3.Label {
                 Kirigami.FormData.label: i18n("Distance:")
                 text: root.lastUpdated === null ? "—" : root.formatDistance(root.lastDistanceMeters)
-            }
-
-            PlasmaComponents3.Label {
-                Kirigami.FormData.label: i18n("Last updated:")
-                text: root.formatLastUpdated()
             }
 
             PlasmaComponents3.Label {
@@ -313,8 +298,8 @@ PlasmoidItem {
             PlasmaComponents3.ToolButton {
                 icon.name: "view-refresh"
                 text: i18n("Refresh")
-                enabled: root.currentlyInWindow()
-                onClicked: root.refreshAndResetTimer()
+                enabled: root.isConfigured && root.state !== "loading"
+                onClicked: root.fetchNow()
             }
         }
     }

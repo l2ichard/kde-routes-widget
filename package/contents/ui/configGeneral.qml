@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.dateandtime as KirigamiDateTime
 
 Kirigami.FormLayout {
     id: page
@@ -96,26 +97,52 @@ Kirigami.FormLayout {
     RowLayout {
         Kirigami.FormData.label: i18n("Active time window:")
 
-        QQC2.TextField {
-            id: windowStartField
-            placeholderText: "07:00"
-            inputMask: "99:99"
+        QQC2.Button {
+            id: windowStartButton
             text: plasmoid.configuration.windowStart
-            onEditingFinished: plasmoid.configuration.windowStart = text
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+            onClicked: {
+                var parts = plasmoid.configuration.windowStart.split(":");
+                var d = new Date();
+                d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+                windowStartPopup.value = d;
+                windowStartPopup.open();
+            }
         }
 
         QQC2.Label {
             text: i18n("to")
         }
 
-        QQC2.TextField {
-            id: windowEndField
-            placeholderText: "19:00"
-            inputMask: "99:99"
+        QQC2.Button {
+            id: windowEndButton
             text: plasmoid.configuration.windowEnd
-            onEditingFinished: plasmoid.configuration.windowEnd = text
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+            onClicked: {
+                var parts = plasmoid.configuration.windowEnd.split(":");
+                var d = new Date();
+                d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+                windowEndPopup.value = d;
+                windowEndPopup.open();
+            }
+        }
+    }
+
+    KirigamiDateTime.TimePopup {
+        id: windowStartPopup
+        parent: page.Window.window?.contentItem ?? page
+        onAccepted: {
+            var h = String(value.getHours()).padStart(2, "0");
+            var m = String(value.getMinutes()).padStart(2, "0");
+            plasmoid.configuration.windowStart = h + ":" + m;
+        }
+    }
+
+    KirigamiDateTime.TimePopup {
+        id: windowEndPopup
+        parent: page.Window.window?.contentItem ?? page
+        onAccepted: {
+            var h = String(value.getHours()).padStart(2, "0");
+            var m = String(value.getMinutes()).padStart(2, "0");
+            plasmoid.configuration.windowEnd = h + ":" + m;
         }
     }
 
