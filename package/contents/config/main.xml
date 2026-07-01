@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+
+    <group name="General">
+        <entry name="travelMode" type="String">
+            <default>DRIVE</default>
+        </entry>
+        <entry name="refreshIntervalMinutes" type="Int">
+            <default>10</default>
+        </entry>
+        <entry name="windowStart" type="String">
+            <default>07:00</default>
+        </entry>
+        <entry name="windowEnd" type="String">
+            <default>19:00</default>
+        </entry>
+        <entry name="activeMonday" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="activeTuesday" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="activeWednesday" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="activeThursday" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="activeFriday" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="activeSaturday" type="Bool">
+            <default>false</default>
+        </entry>
+        <entry name="activeSunday" type="Bool">
+            <default>false</default>
+        </entry>
+    </group>
+</kcfg>
