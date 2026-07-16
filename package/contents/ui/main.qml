@@ -24,10 +24,14 @@ PlasmoidItem {
     property int lastDistanceMeters: 0
     property var lastUpdated: null
     property string lastErrorMessage: ""
+    property string lastEncodedPolyline: ""
+    property string mapImageUrl: ""
 
     readonly property bool isConfigured: credentials.apiKey.length > 0
         && credentials.origin.length > 0
         && credentials.destination.length > 0
+
+    readonly property bool hasMapImage: mapImageUrl.length > 0
 
     readonly property string travelModeIcon: {
         switch (plasmoid.configuration.travelMode) {
@@ -67,12 +71,37 @@ PlasmoidItem {
         }, function (result) {
             root.lastDurationSeconds = result.durationSeconds;
             root.lastDistanceMeters = result.distanceMeters;
+            root.lastEncodedPolyline = result.encodedPolyline || "";
             root.lastUpdated = new Date();
             root.state = "ok";
+            if (root.expanded) {
+                root.updateMapImageUrl();
+            }
         }, function (error) {
             root.lastErrorMessage = error.message;
             root.state = "error";
         });
+    }
+
+    function updateMapImageUrl() {
+        if (!root.isConfigured || root.lastEncodedPolyline.length === 0) {
+            root.mapImageUrl = "";
+            return;
+        }
+        root.mapImageUrl = RoutesApi.staticMapUrl({
+            apiKey: credentials.apiKey,
+            origin: credentials.origin,
+            destination: credentials.destination,
+            encodedPolyline: root.lastEncodedPolyline,
+            width: 360,
+            height: 200
+        });
+    }
+
+    onExpandedChanged: {
+        if (root.expanded) {
+            root.updateMapImageUrl();
+        }
     }
 
     function refreshAndResetTimer() {
@@ -243,63 +272,98 @@ PlasmoidItem {
         }
 
         // Configured: show details.
-        Kirigami.FormLayout {
+        ColumnLayout {
             visible: root.isConfigured
             Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
+            spacing: Kirigami.Units.smallSpacing
 
-            RowLayout {
-                Kirigami.FormData.label: i18n("Duration:")
+            Kirigami.FormLayout {
+                Layout.fillWidth: true
+                Layout.margins: Kirigami.Units.largeSpacing
+
+                RowLayout {
+                    Kirigami.FormData.label: i18n("Duration:")
+
+                    PlasmaComponents3.Label {
+                        text: root.state === "idle" ? "—" : root.formatDuration(root.lastDurationSeconds)
+                        font.bold: true
+                    }
+
+                    PlasmaComponents3.BusyIndicator {
+                        running: root.state === "loading"
+                        visible: running
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                    }
+                }
 
                 PlasmaComponents3.Label {
-                    text: root.state === "idle" ? "—" : root.formatDuration(root.lastDurationSeconds)
-                    font.bold: true
+                    Kirigami.FormData.label: i18n("Distance:")
+                    text: root.lastUpdated === null ? "—" : root.formatDistance(root.lastDistanceMeters)
                 }
 
-                PlasmaComponents3.BusyIndicator {
-                    running: root.state === "loading"
-                    visible: running
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                PlasmaComponents3.Label {
+                    Kirigami.FormData.label: i18n("Status:")
+                    text: {
+                        if (root.state === "idle") return i18n("Outside polling window");
+                        if (root.state === "error") return i18n("Error");
+                        if (root.state === "loading" && root.lastUpdated === null) return i18n("Loading…");
+                        return i18n("OK");
+                    }
+                    color: root.state === "error" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                }
+
+                PlasmaComponents3.Label {
+                    visible: root.state === "error"
+                    Kirigami.FormData.label: i18n("Error details:")
+                    text: root.lastErrorMessage
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                    color: Kirigami.Theme.negativeTextColor
                 }
             }
 
-            PlasmaComponents3.Label {
-                Kirigami.FormData.label: i18n("Distance:")
-                text: root.lastUpdated === null ? "—" : root.formatDistance(root.lastDistanceMeters)
-            }
-
-            PlasmaComponents3.Label {
-                Kirigami.FormData.label: i18n("Status:")
-                text: {
-                    if (root.state === "idle") return i18n("Outside polling window");
-                    if (root.state === "error") return i18n("Error");
-                    if (root.state === "loading" && root.lastUpdated === null) return i18n("Loading…");
-                    return i18n("OK");
-                }
-                color: root.state === "error" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-            }
-
-            PlasmaComponents3.Label {
-                visible: root.state === "error"
-                Kirigami.FormData.label: i18n("Error details:")
-                text: root.lastErrorMessage
-                wrapMode: Text.WordWrap
+            Image {
+                id: routeMapImage
+                visible: root.hasMapImage
+                source: root.mapImageUrl
+                asynchronous: true
+                cache: true
+                fillMode: Image.PreserveAspectFit
                 Layout.fillWidth: true
+                Layout.preferredHeight: Math.round(width * 200 / 360)
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                Layout.rightMargin: Kirigami.Units.largeSpacing
+                Layout.bottomMargin: Kirigami.Units.smallSpacing
+            }
+
+            PlasmaComponents3.BusyIndicator {
+                visible: root.hasMapImage && routeMapImage.status === Image.Loading
+                running: visible
+                Layout.alignment: Qt.AlignHCenter
+            }
+
+            PlasmaComponents3.Label {
+                visible: root.hasMapImage && routeMapImage.status === Image.Error
+                text: i18n("Could not load route map. Enable the Maps Static API for your key.")
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                Layout.rightMargin: Kirigami.Units.largeSpacing
                 color: Kirigami.Theme.negativeTextColor
             }
-        }
 
-        RowLayout {
-            Layout.alignment: Qt.AlignRight
-            Layout.margins: Kirigami.Units.smallSpacing
-            visible: root.isConfigured
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Layout.margins: Kirigami.Units.smallSpacing
 
-            PlasmaComponents3.ToolButton {
-                icon.name: "view-refresh"
-                text: i18n("Refresh")
-                enabled: root.isConfigured && root.state !== "loading"
-                onClicked: root.fetchNow()
+                PlasmaComponents3.ToolButton {
+                    icon.name: "view-refresh"
+                    text: i18n("Refresh")
+                    enabled: root.isConfigured && root.state !== "loading"
+                    onClicked: root.fetchNow()
+                }
             }
         }
     }
