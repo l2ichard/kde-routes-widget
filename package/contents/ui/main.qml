@@ -25,6 +25,7 @@ PlasmoidItem {
     property var lastUpdated: null
     property string lastErrorMessage: ""
     property string lastEncodedPolyline: ""
+    property var lastSpeedReadingIntervals: []
     property string mapImageUrl: ""
 
     readonly property bool isConfigured: credentials.apiKey.length > 0
@@ -72,6 +73,7 @@ PlasmoidItem {
             root.lastDurationSeconds = result.durationSeconds;
             root.lastDistanceMeters = result.distanceMeters;
             root.lastEncodedPolyline = result.encodedPolyline || "";
+            root.lastSpeedReadingIntervals = result.speedReadingIntervals || [];
             root.lastUpdated = new Date();
             root.state = "ok";
             if (root.expanded) {
@@ -93,6 +95,7 @@ PlasmoidItem {
             origin: credentials.origin,
             destination: credentials.destination,
             encodedPolyline: root.lastEncodedPolyline,
+            speedReadingIntervals: root.lastSpeedReadingIntervals,
             width: 360,
             height: 200
         });
