@@ -11,7 +11,8 @@ the hours you actually care about.
 
 - Shows current traffic-aware travel duration in the panel (icon + duration).
 - Click to expand for full details: duration, distance, status, a static map
-  of the route path, and a manual refresh button.
+  of the route path (color-coded by traffic for driving/motorcycle modes),
+  and a manual refresh button.
 - Configurable travel mode (driving, walking, bicycling, motorcycle/scooter,
   public transit).
 - Configurable refresh interval.
@@ -38,12 +39,13 @@ the hours you actually care about.
 5. Restrict the key to the Routes API and Maps Static API (recommended) to
    limit the blast radius if it ever leaks.
 
-> **Cost note:** this widget requests `TRAFFIC_AWARE_OPTIMAL` routing for
-> driving/motorcycle modes, which is billed at a higher rate than the
-> default `TRAFFIC_AWARE` preference. Opening the widget also loads a Static
-> Maps image of the route (one request per expand when the URL changes).
-> Combined with your configured refresh interval and polling window, this
-> determines your monthly API cost. Check
+> **Cost note:** for driving/motorcycle modes this widget requests
+> `TRAFFIC_AWARE_OPTIMAL` routing plus traffic-aware polylines
+> (`TRAFFIC_ON_POLYLINE`), which are billed at the Routes Preferred rate.
+> Opening the widget also loads a Static Maps image of the route with
+> green/orange/red traffic segments (one request per expand when the URL
+> changes). Combined with your configured refresh interval and polling
+> window, this determines your monthly API cost. Check
 > [current Maps Platform pricing](https://developers.google.com/maps/billing-and-pricing/pricing)
 > before enabling billing.
 
