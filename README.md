@@ -10,8 +10,8 @@ the hours you actually care about.
 ## Features
 
 - Shows current traffic-aware travel duration in the panel (icon + duration).
-- Click to expand for full details: origin, destination, distance,
-  last-updated time, and a manual refresh button.
+- Click to expand for full details: duration, distance, status, a static map
+  of the route path, and a manual refresh button.
 - Configurable travel mode (driving, walking, bicycling, motorcycle/scooter,
   public transit).
 - Configurable refresh interval.
@@ -23,8 +23,9 @@ the hours you actually care about.
 ## Requirements
 
 - KDE Plasma 6 (developed/tested against Plasma 6.7.1).
-- A Google Cloud project with the **Routes API** enabled and a **billing
-  account** attached (required by Google even within the free tier).
+- A Google Cloud project with the **Routes API** and **Maps Static API**
+  enabled, and a **billing account** attached (required by Google even
+  within the free tier).
 - A Google Maps API key, ideally restricted (by API and by
   application/referrer) in the Google Cloud Console.
 
@@ -32,16 +33,18 @@ the hours you actually care about.
 
 1. Go to the [Google Cloud Console](https://console.cloud.google.com/).
 2. Create (or select) a project, and enable billing for it.
-3. Enable the **Routes API** for that project.
+3. Enable the **Routes API** and the **Maps Static API** for that project.
 4. Create an API key under **APIs & Services → Credentials**.
-5. Restrict the key to the Routes API (recommended) to limit the blast
-   radius if it ever leaks.
+5. Restrict the key to the Routes API and Maps Static API (recommended) to
+   limit the blast radius if it ever leaks.
 
 > **Cost note:** this widget requests `TRAFFIC_AWARE_OPTIMAL` routing for
 > driving/motorcycle modes, which is billed at a higher rate than the
-> default `TRAFFIC_AWARE` preference. Combined with your configured refresh
-> interval and polling window, this determines your monthly API cost. Check
-> [current Routes API pricing](https://developers.google.com/maps/billing-and-pricing/pricing)
+> default `TRAFFIC_AWARE` preference. Opening the widget also loads a Static
+> Maps image of the route (one request per expand when the URL changes).
+> Combined with your configured refresh interval and polling window, this
+> determines your monthly API cost. Check
+> [current Maps Platform pricing](https://developers.google.com/maps/billing-and-pricing/pricing)
 > before enabling billing.
 
 ## Installation
