@@ -85,10 +85,8 @@ function computeRoute(opts, onSuccess, onError) {
             return;
         }
 
-        var route = body.routes[0];
-        var durationSeconds = parseDuration(route.duration);
-
-        if (durationSeconds === null) {
+        var route = pickFastestRoute(body.routes);
+        if (!route) {
             onError({
                 message: "Unexpected response format (missing duration)",
                 status: xhr.status,
@@ -96,6 +94,8 @@ function computeRoute(opts, onSuccess, onError) {
             });
             return;
         }
+
+        var durationSeconds = parseDuration(route.duration);
 
         var encodedPolyline = "";
         if (route.polyline && route.polyline.encodedPolyline) {
@@ -120,7 +120,8 @@ function computeRoute(opts, onSuccess, onError) {
     var requestBody = {
         origin: { address: opts.origin },
         destination: { address: opts.destination },
-        travelMode: opts.travelMode
+        travelMode: opts.travelMode,
+        computeAlternativeRoutes: true
     };
 
     if (TRAFFIC_AWARE_MODES.indexOf(opts.travelMode) !== -1) {
@@ -332,6 +333,23 @@ function encodeUnsigned(value) {
     }
     out += String.fromCharCode(value + 63);
     return out;
+}
+
+// Picks the route with the shortest duration; returns null if none have a duration.
+function pickFastestRoute(routes) {
+    var fastest = null;
+    var fastestSeconds = null;
+    for (var i = 0; i < routes.length; i++) {
+        var seconds = parseDuration(routes[i].duration);
+        if (seconds === null) {
+            continue;
+        }
+        if (fastestSeconds === null || seconds < fastestSeconds) {
+            fastest = routes[i];
+            fastestSeconds = seconds;
+        }
+    }
+    return fastest;
 }
 
 // Parses a protobuf Duration string like "1234s" into an integer number of seconds.
