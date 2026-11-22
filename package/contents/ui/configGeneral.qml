@@ -14,6 +14,25 @@ Kirigami.FormLayout {
         id: credentials
     }
 
+    function notifyCredentialsChanged() {
+        credentialsSyncTimer.stop();
+        credentials.sync();
+        plasmoid.configuration.credentialsRevision = plasmoid.configuration.credentialsRevision + 1;
+    }
+
+    Timer {
+        id: credentialsSyncTimer
+        interval: 800
+        repeat: false
+        onTriggered: page.notifyCredentialsChanged()
+    }
+
+    Component.onDestruction: {
+        if (credentialsSyncTimer.running) {
+            page.notifyCredentialsChanged();
+        }
+    }
+
     Kirigami.Separator {
         Kirigami.FormData.isSection: true
         Kirigami.FormData.label: i18n("Route")
@@ -24,7 +43,17 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: i18n("From:")
         placeholderText: i18n("e.g. 221B Baker Street, London")
         text: credentials.origin
-        onTextChanged: credentials.origin = text
+        onTextChanged: {
+            if (credentials.origin !== text) {
+                credentials.origin = text;
+                credentialsSyncTimer.restart();
+            }
+        }
+        onEditingFinished: {
+            if (credentialsSyncTimer.running) {
+                page.notifyCredentialsChanged();
+            }
+        }
     }
 
     QQC2.TextField {
@@ -32,7 +61,17 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: i18n("To:")
         placeholderText: i18n("e.g. 10 Downing Street, London")
         text: credentials.destination
-        onTextChanged: credentials.destination = text
+        onTextChanged: {
+            if (credentials.destination !== text) {
+                credentials.destination = text;
+                credentialsSyncTimer.restart();
+            }
+        }
+        onEditingFinished: {
+            if (credentialsSyncTimer.running) {
+                page.notifyCredentialsChanged();
+            }
+        }
     }
 
     RowLayout {
@@ -43,7 +82,17 @@ Kirigami.FormLayout {
             Layout.fillWidth: true
             echoMode: showApiKeyButton.checked ? TextInput.Normal : TextInput.Password
             text: credentials.apiKey
-            onTextChanged: credentials.apiKey = text
+            onTextChanged: {
+                if (credentials.apiKey !== text) {
+                    credentials.apiKey = text;
+                    credentialsSyncTimer.restart();
+                }
+            }
+            onEditingFinished: {
+                if (credentialsSyncTimer.running) {
+                    page.notifyCredentialsChanged();
+                }
+            }
             placeholderText: i18n("Requires the Routes API to be enabled")
         }
 
