@@ -55,6 +55,10 @@ PlasmoidItem {
         ? credentials.origin
         : credentials.destination
 
+    readonly property string routeDirectionLabel: effectiveDirection === "return"
+        ? i18n("Work → Home")
+        : i18n("Home → Work")
+
     readonly property bool isTrafficAwareMode: plasmoid.configuration.travelMode === "DRIVE"
         || plasmoid.configuration.travelMode === "TWO_WHEELER"
 
@@ -269,7 +273,7 @@ PlasmoidItem {
         var label = compactLabelText();
         var routePrefix = "";
         if (root.isConfigured && (plasmoid.configuration.returnWindowEnabled || root.effectiveDirection === "return")) {
-            routePrefix = i18n("%1 → %2: ", root.effectiveOrigin, root.effectiveDestination);
+            routePrefix = i18n("%1: ", root.routeDirectionLabel);
         }
         if (root.lastUpdated !== null && root.state !== "idle") {
             var delayText = root.trafficDelayMinutes >= 1
@@ -531,9 +535,7 @@ PlasmoidItem {
 
                 PlasmaComponents3.Label {
                     Kirigami.FormData.label: i18n("Route:")
-                    text: i18n("%1 → %2", root.effectiveOrigin, root.effectiveDestination)
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
+                    text: root.routeDirectionLabel
                 }
 
                 RowLayout {
