@@ -53,7 +53,7 @@ PlasmoidItem {
     Plasmoid.icon: travelModeIcon
     Plasmoid.title: i18n("Commute Time")
     toolTipMainText: i18n("Commute Time")
-    toolTipSubText: compactLabelText()
+    toolTipSubText: toolTipText()
 
     RoutesSettings {
         id: credentials
@@ -196,6 +196,24 @@ PlasmoidItem {
             return "—";
         }
         return formatDuration(root.lastDurationSeconds);
+    }
+
+    function formattedLastUpdated() {
+        if (root.lastUpdated === null) {
+            return "—";
+        }
+        return Qt.formatTime(root.lastUpdated, Qt.locale().timeFormat(Locale.ShortFormat));
+    }
+
+    function toolTipText() {
+        var label = compactLabelText();
+        if (root.lastUpdated !== null && root.state !== "idle") {
+            if (root.state === "error") {
+                return i18n("%1 (last updated %2 — refresh failed)", label, formattedLastUpdated());
+            }
+            return i18n("%1 (updated %2)", label, formattedLastUpdated());
+        }
+        return label;
     }
 
     function formatDuration(totalSeconds) {
@@ -426,6 +444,11 @@ PlasmoidItem {
                 PlasmaComponents3.Label {
                     Kirigami.FormData.label: i18n("Distance:")
                     text: root.lastUpdated === null ? "—" : root.formatDistance(root.lastDistanceMeters)
+                }
+
+                PlasmaComponents3.Label {
+                    Kirigami.FormData.label: i18n("Updated:")
+                    text: root.formattedLastUpdated()
                 }
 
                 PlasmaComponents3.Label {
