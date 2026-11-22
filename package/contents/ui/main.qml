@@ -56,6 +56,16 @@ PlasmoidItem {
 
     // ---- Fetch logic ---------------------------------------------------
 
+    function clearRouteData() {
+        root.lastDurationSeconds = 0;
+        root.lastDistanceMeters = 0;
+        root.lastUpdated = null;
+        root.lastErrorMessage = "";
+        root.lastEncodedPolyline = "";
+        root.lastSpeedReadingIntervals = [];
+        root.mapImageUrl = "";
+    }
+
     function fetchNow() {
         if (!root.isConfigured) {
             root.state = "idle";
@@ -130,6 +140,9 @@ PlasmoidItem {
     }
 
     function formatDuration(totalSeconds) {
+        if (totalSeconds > 0 && totalSeconds < 60) {
+            return i18n("< 1 min");
+        }
         var totalMinutes = Math.round(totalSeconds / 60);
         var hours = Math.floor(totalMinutes / 60);
         var minutes = totalMinutes % 60;
@@ -173,9 +186,10 @@ PlasmoidItem {
                 refreshTimer.start();
             }
         } else if (!nowInWindow && root.wasInWindow) {
-            // Window just closed: go idle, stop polling.
+            // Window just closed: go idle, stop polling, clear stale data.
             root.wasInWindow = false;
             refreshTimer.stop();
+            root.clearRouteData();
             root.state = "idle";
         } else if (!nowInWindow) {
             root.state = "idle";
@@ -288,7 +302,9 @@ PlasmoidItem {
                     Kirigami.FormData.label: i18n("Duration:")
 
                     PlasmaComponents3.Label {
-                        text: root.state === "idle" ? "—" : root.formatDuration(root.lastDurationSeconds)
+                        text: (root.state === "idle" || root.lastUpdated === null)
+                            ? "—"
+                            : root.formatDuration(root.lastDurationSeconds)
                         font.bold: true
                     }
 
