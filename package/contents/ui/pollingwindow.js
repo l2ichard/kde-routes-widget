@@ -57,10 +57,6 @@ function activeDirection(cfg, now) {
     return "";
 }
 
-function isWithinWindow(cfg, now) {
-    return activeDirection(cfg, now) !== "";
-}
-
 function matchesRange(startText, endText, nowMinutes) {
     var startMinutes = parseHHMM(startText);
     var endMinutes = parseHHMM(endText);

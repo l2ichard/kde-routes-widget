@@ -5,13 +5,15 @@
                 "Name": "l2ichard"
             }
         ],
+        "BugReportUrl": "https://github.com/l2ichard/kde-routes-widget/issues",
         "Category": "Online Services",
         "Description": "Shows current travel time between two locations using Google Maps Routes API, polling only during a configured time window.",
         "Icon": "routeplanning",
         "Id": "com.github.l2ichard.commutetime",
         "License": "MIT",
         "Name": "Commute Time",
-        "Version": "1.0"
+        "Version": "1.0",
+        "Website": "https://github.com/l2ichard/kde-routes-widget"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "KPackageStructure": "Plasma/Applet"
