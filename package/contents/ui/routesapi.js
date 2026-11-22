@@ -4,6 +4,7 @@
 // https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes
 
 var ENDPOINT = "https://routes.googleapis.com/directions/v2:computeRoutes";
+var REQUEST_TIMEOUT_MS = 15000;
 
 // Field mask: duration, distance, polyline, and traffic speed intervals for the map.
 var FIELD_MASK = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals";
@@ -37,15 +38,32 @@ var PATH_WEIGHT = 5;
  */
 function computeRoute(opts, onSuccess, onError) {
     var xhr = new XMLHttpRequest();
+    var settled = false;
+    var aborted = false;
+
     xhr.open("POST", ENDPOINT + "?fields=" + encodeURIComponent(FIELD_MASK));
+    xhr.timeout = REQUEST_TIMEOUT_MS;
     xhr.setRequestHeader("Content-Type", "application/json");
     xhr.setRequestHeader("X-Goog-Api-Key", opts.apiKey);
     xhr.setRequestHeader("X-Goog-FieldMask", FIELD_MASK);
 
-    xhr.onreadystatechange = function () {
-        if (xhr.readyState !== XMLHttpRequest.DONE) {
+    xhr.ontimeout = function () {
+        if (aborted || settled) {
             return;
         }
+        settled = true;
+        onError({
+            message: "Request timed out while contacting routes.googleapis.com",
+            status: 0,
+            isNetworkError: true
+        });
+    };
+
+    xhr.onreadystatechange = function () {
+        if (xhr.readyState !== XMLHttpRequest.DONE || aborted || settled) {
+            return;
+        }
+        settled = true;
 
         if (xhr.status === 0) {
             onError({
@@ -130,6 +148,17 @@ function computeRoute(opts, onSuccess, onError) {
     }
 
     xhr.send(JSON.stringify(requestBody));
+
+    return {
+        abort: function () {
+            if (settled) {
+                return;
+            }
+            aborted = true;
+            settled = true;
+            xhr.abort();
+        }
+    };
 }
 
 /**
