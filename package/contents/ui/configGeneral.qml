@@ -56,19 +56,39 @@ Kirigami.FormLayout {
         }
     }
 
-    QQC2.TextField {
-        id: destinationField
+    RowLayout {
         Kirigami.FormData.label: i18n("To:")
-        placeholderText: i18n("e.g. 10 Downing Street, London")
-        text: credentials.destination
-        onTextChanged: {
-            if (credentials.destination !== text) {
-                credentials.destination = text;
-                credentialsSyncTimer.restart();
+
+        QQC2.TextField {
+            id: destinationField
+            Layout.fillWidth: true
+            placeholderText: i18n("e.g. 10 Downing Street, London")
+            text: credentials.destination
+            onTextChanged: {
+                if (credentials.destination !== text) {
+                    credentials.destination = text;
+                    credentialsSyncTimer.restart();
+                }
+            }
+            onEditingFinished: {
+                if (credentialsSyncTimer.running) {
+                    page.notifyCredentialsChanged();
+                }
             }
         }
-        onEditingFinished: {
-            if (credentialsSyncTimer.running) {
+
+        QQC2.ToolButton {
+            id: swapAddressesButton
+            icon.name: "exchange-positions"
+            enabled: credentials.origin.length > 0 || credentials.destination.length > 0
+            QQC2.ToolTip.text: i18n("Swap From and To")
+            QQC2.ToolTip.visible: hovered
+            onClicked: {
+                var oldOrigin = credentials.origin;
+                credentials.origin = credentials.destination;
+                credentials.destination = oldOrigin;
+                originField.text = credentials.origin;
+                destinationField.text = credentials.destination;
                 page.notifyCredentialsChanged();
             }
         }
@@ -169,7 +189,9 @@ Kirigami.FormLayout {
     }
 
     RowLayout {
-        Kirigami.FormData.label: i18n("Active time window:")
+        Kirigami.FormData.label: plasmoid.configuration.returnWindowEnabled
+            ? i18n("Outbound (From → To):")
+            : i18n("Active time window:")
 
         QQC2.Button {
             id: windowStartButton
@@ -200,6 +222,47 @@ Kirigami.FormLayout {
         }
     }
 
+    RowLayout {
+        Kirigami.FormData.label: i18n("Return (To → From):")
+
+        QQC2.CheckBox {
+            id: returnWindowCheck
+            checked: plasmoid.configuration.returnWindowEnabled
+            onToggled: plasmoid.configuration.returnWindowEnabled = checked
+        }
+
+        QQC2.Button {
+            id: returnWindowStartButton
+            text: plasmoid.configuration.returnWindowStart
+            enabled: plasmoid.configuration.returnWindowEnabled
+            onClicked: {
+                var parts = plasmoid.configuration.returnWindowStart.split(":");
+                var d = new Date();
+                d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+                returnWindowStartPopup.value = d;
+                returnWindowStartPopup.open();
+            }
+        }
+
+        QQC2.Label {
+            text: i18n("to")
+            enabled: plasmoid.configuration.returnWindowEnabled
+        }
+
+        QQC2.Button {
+            id: returnWindowEndButton
+            text: plasmoid.configuration.returnWindowEnd
+            enabled: plasmoid.configuration.returnWindowEnabled
+            onClicked: {
+                var parts = plasmoid.configuration.returnWindowEnd.split(":");
+                var d = new Date();
+                d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+                returnWindowEndPopup.value = d;
+                returnWindowEndPopup.open();
+            }
+        }
+    }
+
     KirigamiDateTime.TimePopup {
         id: windowStartPopup
         parent: page.Window.window?.contentItem ?? page
@@ -217,6 +280,26 @@ Kirigami.FormLayout {
             var h = String(value.getHours()).padStart(2, "0");
             var m = String(value.getMinutes()).padStart(2, "0");
             plasmoid.configuration.windowEnd = h + ":" + m;
+        }
+    }
+
+    KirigamiDateTime.TimePopup {
+        id: returnWindowStartPopup
+        parent: page.Window.window?.contentItem ?? page
+        onAccepted: {
+            var h = String(value.getHours()).padStart(2, "0");
+            var m = String(value.getMinutes()).padStart(2, "0");
+            plasmoid.configuration.returnWindowStart = h + ":" + m;
+        }
+    }
+
+    KirigamiDateTime.TimePopup {
+        id: returnWindowEndPopup
+        parent: page.Window.window?.contentItem ?? page
+        onAccepted: {
+            var h = String(value.getHours()).padStart(2, "0");
+            var m = String(value.getMinutes()).padStart(2, "0");
+            plasmoid.configuration.returnWindowEnd = h + ":" + m;
         }
     }
 

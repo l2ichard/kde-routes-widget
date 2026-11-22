@@ -24,6 +24,15 @@
         <entry name="windowEnd" type="String">
             <default>19:00</default>
         </entry>
+        <entry name="returnWindowEnabled" type="Bool">
+            <default>false</default>
+        </entry>
+        <entry name="returnWindowStart" type="String">
+            <default>16:30</default>
+        </entry>
+        <entry name="returnWindowEnd" type="String">
+            <default>18:30</default>
+        </entry>
         <entry name="activeMonday" type="Bool">
             <default>true</default>
         </entry>

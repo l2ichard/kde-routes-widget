@@ -33,10 +33,27 @@ PlasmoidItem {
     property var activeRequest: null
     property int requestSeq: 0
     property bool manualRefreshOutsideWindow: false
+    property string activeWindowDirection: ""
+    property string manualDirectionOverride: ""
 
     readonly property bool isConfigured: credentials.apiKey.length > 0
         && credentials.origin.length > 0
         && credentials.destination.length > 0
+
+    readonly property string effectiveDirection: {
+        if (manualDirectionOverride.length > 0) {
+            return manualDirectionOverride;
+        }
+        return activeWindowDirection.length > 0 ? activeWindowDirection : "outbound";
+    }
+
+    readonly property string effectiveOrigin: effectiveDirection === "return"
+        ? credentials.destination
+        : credentials.origin
+
+    readonly property string effectiveDestination: effectiveDirection === "return"
+        ? credentials.origin
+        : credentials.destination
 
     readonly property bool isTrafficAwareMode: plasmoid.configuration.travelMode === "DRIVE"
         || plasmoid.configuration.travelMode === "TWO_WHEELER"
@@ -142,8 +159,8 @@ PlasmoidItem {
 
         root.activeRequest = RoutesApi.computeRoute({
             apiKey: credentials.apiKey,
-            origin: credentials.origin,
-            destination: credentials.destination,
+            origin: root.effectiveOrigin,
+            destination: root.effectiveDestination,
             travelMode: plasmoid.configuration.travelMode,
             avoidTolls: plasmoid.configuration.avoidTolls,
             avoidHighways: plasmoid.configuration.avoidHighways,
@@ -196,8 +213,8 @@ PlasmoidItem {
         }
         root.mapImageUrl = RoutesApi.staticMapUrl({
             apiKey: credentials.apiKey,
-            origin: credentials.origin,
-            destination: credentials.destination,
+            origin: root.effectiveOrigin,
+            destination: root.effectiveDestination,
             encodedPolyline: root.lastEncodedPolyline,
             speedReadingIntervals: root.lastSpeedReadingIntervals,
             width: 360,
@@ -250,17 +267,21 @@ PlasmoidItem {
 
     function toolTipText() {
         var label = compactLabelText();
+        var routePrefix = "";
+        if (root.isConfigured && (plasmoid.configuration.returnWindowEnabled || root.effectiveDirection === "return")) {
+            routePrefix = i18n("%1 → %2: ", root.effectiveOrigin, root.effectiveDestination);
+        }
         if (root.lastUpdated !== null && root.state !== "idle") {
             var delayText = root.trafficDelayMinutes >= 1
                 ? i18n("+%1 min traffic", root.trafficDelayMinutes)
                 : "";
             if (root.state === "error") {
-                return i18n("%1 (last updated %2 — refresh failed)", label, formattedLastUpdated());
+                return routePrefix + i18n("%1 (last updated %2 — refresh failed)", label, formattedLastUpdated());
             }
             if (delayText.length > 0) {
-                return i18n("%1 (%2, updated %3)", label, delayText, formattedLastUpdated());
+                return routePrefix + i18n("%1 (%2, updated %3)", label, delayText, formattedLastUpdated());
             }
-            return i18n("%1 (updated %2)", label, formattedLastUpdated());
+            return routePrefix + i18n("%1 (updated %2)", label, formattedLastUpdated());
         }
         return label;
     }
@@ -284,10 +305,13 @@ PlasmoidItem {
 
     // ---- Polling window gating ------------------------------------------
 
-    function currentlyInWindow() {
-        return PollingWindow.isWithinWindow({
+    function currentWindowDirection() {
+        return PollingWindow.activeDirection({
             windowStart: plasmoid.configuration.windowStart,
             windowEnd: plasmoid.configuration.windowEnd,
+            returnWindowEnabled: plasmoid.configuration.returnWindowEnabled,
+            returnWindowStart: plasmoid.configuration.returnWindowStart,
+            returnWindowEnd: plasmoid.configuration.returnWindowEnd,
             activeMonday: plasmoid.configuration.activeMonday,
             activeTuesday: plasmoid.configuration.activeTuesday,
             activeWednesday: plasmoid.configuration.activeWednesday,
@@ -298,31 +322,58 @@ PlasmoidItem {
         });
     }
 
-    property bool wasInWindow: false
+    function currentlyInWindow() {
+        return root.currentWindowDirection() !== "";
+    }
 
     function checkWindowTransition() {
-        var nowInWindow = root.currentlyInWindow();
+        var nowDirection = root.currentWindowDirection();
+        var prevDirection = root.activeWindowDirection;
 
-        if (nowInWindow && !root.wasInWindow) {
+        if (nowDirection !== "" && prevDirection === "") {
             // Window just opened: fetch immediately and (re)start the interval timer.
-            root.wasInWindow = true;
+            root.activeWindowDirection = nowDirection;
+            root.manualDirectionOverride = "";
             root.manualRefreshOutsideWindow = false;
             if (root.isConfigured) {
                 refreshTimer.stop();
                 fetchNow();
                 refreshTimer.start();
             }
-        } else if (!nowInWindow && root.wasInWindow) {
+        } else if (nowDirection !== "" && nowDirection !== prevDirection) {
+            // Direction switched automatically (outbound <-> return).
+            root.activeWindowDirection = nowDirection;
+            root.manualDirectionOverride = "";
+            root.manualRefreshOutsideWindow = false;
+            root.abortActiveRequest();
+            root.clearRouteData();
+            if (root.isConfigured) {
+                refreshTimer.stop();
+                fetchNow();
+                refreshTimer.start();
+            }
+        } else if (nowDirection === "" && prevDirection !== "") {
             // Window just closed: go idle, stop polling, clear stale data.
-            root.wasInWindow = false;
+            root.activeWindowDirection = "";
+            root.manualDirectionOverride = "";
             root.manualRefreshOutsideWindow = false;
             root.abortActiveRequest();
             refreshTimer.stop();
             root.clearRouteData();
             root.state = "idle";
-        } else if (!nowInWindow && !root.manualRefreshOutsideWindow) {
+        } else if (nowDirection === "" && !root.manualRefreshOutsideWindow) {
             root.state = "idle";
         }
+    }
+
+    function toggleDirection() {
+        var nextDirection = root.effectiveDirection === "return" ? "outbound" : "return";
+        root.manualDirectionOverride = (nextDirection === root.activeWindowDirection)
+            ? ""
+            : nextDirection;
+        root.abortActiveRequest();
+        root.clearRouteData();
+        root.refreshAndResetTimer(true);
     }
 
     function handleRouteConfigChanged() {
@@ -330,12 +381,14 @@ PlasmoidItem {
         root.abortActiveRequest();
         root.clearRouteData();
         root.manualRefreshOutsideWindow = false;
+        root.manualDirectionOverride = "";
+        root.activeWindowDirection = root.currentWindowDirection();
         if (!root.isConfigured) {
             refreshTimer.stop();
             root.state = "idle";
             return;
         }
-        if (root.currentlyInWindow()) {
+        if (root.activeWindowDirection !== "") {
             root.refreshAndResetTimer(false);
         } else {
             refreshTimer.stop();
@@ -357,6 +410,9 @@ PlasmoidItem {
         }
         function onWindowStartChanged() { root.checkWindowTransition(); }
         function onWindowEndChanged() { root.checkWindowTransition(); }
+        function onReturnWindowEnabledChanged() { root.checkWindowTransition(); }
+        function onReturnWindowStartChanged() { root.checkWindowTransition(); }
+        function onReturnWindowEndChanged() { root.checkWindowTransition(); }
         function onActiveMondayChanged() { root.checkWindowTransition(); }
         function onActiveTuesdayChanged() { root.checkWindowTransition(); }
         function onActiveWednesdayChanged() { root.checkWindowTransition(); }
@@ -386,8 +442,8 @@ PlasmoidItem {
     }
 
     Component.onCompleted: {
-        root.wasInWindow = root.currentlyInWindow();
-        if (root.wasInWindow && root.isConfigured) {
+        root.activeWindowDirection = root.currentWindowDirection();
+        if (root.activeWindowDirection !== "" && root.isConfigured) {
             fetchNow();
             refreshTimer.start();
         }
@@ -472,6 +528,13 @@ PlasmoidItem {
             Kirigami.FormLayout {
                 Layout.fillWidth: true
                 Layout.margins: Kirigami.Units.largeSpacing
+
+                PlasmaComponents3.Label {
+                    Kirigami.FormData.label: i18n("Route:")
+                    text: i18n("%1 → %2", root.effectiveOrigin, root.effectiveDestination)
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
 
                 RowLayout {
                     Kirigami.FormData.label: i18n("Duration:")
@@ -576,6 +639,13 @@ PlasmoidItem {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 Layout.margins: Kirigami.Units.smallSpacing
+
+                PlasmaComponents3.ToolButton {
+                    icon.name: "exchange-positions"
+                    text: i18n("Reverse")
+                    enabled: root.isConfigured && root.state !== "loading"
+                    onClicked: root.toggleDirection()
+                }
 
                 PlasmaComponents3.ToolButton {
                     icon.name: "view-refresh"
