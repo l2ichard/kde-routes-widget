@@ -307,11 +307,11 @@ PlasmoidItem {
 
     function currentWindowDirection() {
         return PollingWindow.activeDirection({
-            windowStart: plasmoid.configuration.windowStart,
-            windowEnd: plasmoid.configuration.windowEnd,
-            returnWindowEnabled: plasmoid.configuration.returnWindowEnabled,
-            returnWindowStart: plasmoid.configuration.returnWindowStart,
-            returnWindowEnd: plasmoid.configuration.returnWindowEnd,
+            windowStart: plasmoid.configuration.windowStart || "07:00",
+            windowEnd: plasmoid.configuration.windowEnd || "19:00",
+            returnWindowEnabled: !!plasmoid.configuration.returnWindowEnabled,
+            returnWindowStart: plasmoid.configuration.returnWindowStart || "16:30",
+            returnWindowEnd: plasmoid.configuration.returnWindowEnd || "18:30",
             activeMonday: plasmoid.configuration.activeMonday,
             activeTuesday: plasmoid.configuration.activeTuesday,
             activeWednesday: plasmoid.configuration.activeWednesday,
