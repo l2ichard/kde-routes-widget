@@ -27,6 +27,9 @@ PlasmoidItem {
     property string lastEncodedPolyline: ""
     property var lastSpeedReadingIntervals: []
     property string mapImageUrl: ""
+    property var activeRequest: null
+    property int requestSeq: 0
+    property bool manualRefreshOutsideWindow: false
 
     readonly property bool isConfigured: credentials.apiKey.length > 0
         && credentials.origin.length > 0
@@ -66,20 +69,35 @@ PlasmoidItem {
         root.mapImageUrl = "";
     }
 
+    function abortActiveRequest() {
+        if (root.activeRequest) {
+            root.activeRequest.abort();
+            root.activeRequest = null;
+        }
+    }
+
     function fetchNow() {
+        root.abortActiveRequest();
+
         if (!root.isConfigured) {
             root.state = "idle";
             return;
         }
 
+        root.requestSeq += 1;
+        var seq = root.requestSeq;
         root.state = "loading";
 
-        RoutesApi.computeRoute({
+        root.activeRequest = RoutesApi.computeRoute({
             apiKey: credentials.apiKey,
             origin: credentials.origin,
             destination: credentials.destination,
             travelMode: plasmoid.configuration.travelMode
         }, function (result) {
+            if (seq !== root.requestSeq) {
+                return;
+            }
+            root.activeRequest = null;
             root.lastDurationSeconds = result.durationSeconds;
             root.lastDistanceMeters = result.distanceMeters;
             root.lastEncodedPolyline = result.encodedPolyline || "";
@@ -90,6 +108,10 @@ PlasmoidItem {
                 root.updateMapImageUrl();
             }
         }, function (error) {
+            if (seq !== root.requestSeq) {
+                return;
+            }
+            root.activeRequest = null;
             root.lastErrorMessage = error.message;
             root.state = "error";
         });
@@ -117,10 +139,18 @@ PlasmoidItem {
         }
     }
 
-    function refreshAndResetTimer() {
+    function refreshAndResetTimer(isManual) {
         refreshTimer.stop();
+        var inWindow = root.currentlyInWindow();
+        if (isManual && !inWindow) {
+            root.manualRefreshOutsideWindow = true;
+        } else if (inWindow) {
+            root.manualRefreshOutsideWindow = false;
+        }
         fetchNow();
-        refreshTimer.start();
+        if (inWindow && root.isConfigured) {
+            refreshTimer.start();
+        }
     }
 
     function compactLabelText() {
@@ -180,6 +210,7 @@ PlasmoidItem {
         if (nowInWindow && !root.wasInWindow) {
             // Window just opened: fetch immediately and (re)start the interval timer.
             root.wasInWindow = true;
+            root.manualRefreshOutsideWindow = false;
             if (root.isConfigured) {
                 refreshTimer.stop();
                 fetchNow();
@@ -188,10 +219,12 @@ PlasmoidItem {
         } else if (!nowInWindow && root.wasInWindow) {
             // Window just closed: go idle, stop polling, clear stale data.
             root.wasInWindow = false;
+            root.manualRefreshOutsideWindow = false;
+            root.abortActiveRequest();
             refreshTimer.stop();
             root.clearRouteData();
             root.state = "idle";
-        } else if (!nowInWindow) {
+        } else if (!nowInWindow && !root.manualRefreshOutsideWindow) {
             root.state = "idle";
         }
     }
@@ -221,6 +254,10 @@ PlasmoidItem {
             fetchNow();
             refreshTimer.start();
         }
+    }
+
+    Component.onDestruction: {
+        root.abortActiveRequest();
     }
 
     // ---- Compact representation -----------------------------------------
@@ -381,7 +418,7 @@ PlasmoidItem {
                     icon.name: "view-refresh"
                     text: i18n("Refresh")
                     enabled: root.isConfigured && root.state !== "loading"
-                    onClicked: root.fetchNow()
+                    onClicked: root.refreshAndResetTimer(true)
                 }
             }
         }
