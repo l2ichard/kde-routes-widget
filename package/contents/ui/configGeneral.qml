@@ -14,6 +14,16 @@ Kirigami.FormLayout {
         id: credentials
     }
 
+    function parseTimeToDate(timeText, fallback) {
+        var text = (typeof timeText === "string" && /^\d{1,2}:\d{2}$/.test(timeText))
+            ? timeText
+            : fallback;
+        var parts = text.split(":");
+        var d = new Date();
+        d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+        return d;
+    }
+
     function notifyCredentialsChanged() {
         credentialsSyncTimer.stop();
         credentials.sync();
@@ -195,12 +205,9 @@ Kirigami.FormLayout {
 
         QQC2.Button {
             id: windowStartButton
-            text: plasmoid.configuration.windowStart
+            text: plasmoid.configuration.windowStart || "07:00"
             onClicked: {
-                var parts = plasmoid.configuration.windowStart.split(":");
-                var d = new Date();
-                d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-                windowStartPopup.value = d;
+                windowStartPopup.value = page.parseTimeToDate(plasmoid.configuration.windowStart, "07:00");
                 windowStartPopup.open();
             }
         }
@@ -211,12 +218,9 @@ Kirigami.FormLayout {
 
         QQC2.Button {
             id: windowEndButton
-            text: plasmoid.configuration.windowEnd
+            text: plasmoid.configuration.windowEnd || "19:00"
             onClicked: {
-                var parts = plasmoid.configuration.windowEnd.split(":");
-                var d = new Date();
-                d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-                windowEndPopup.value = d;
+                windowEndPopup.value = page.parseTimeToDate(plasmoid.configuration.windowEnd, "19:00");
                 windowEndPopup.open();
             }
         }
@@ -227,37 +231,41 @@ Kirigami.FormLayout {
 
         QQC2.CheckBox {
             id: returnWindowCheck
-            checked: plasmoid.configuration.returnWindowEnabled
-            onToggled: plasmoid.configuration.returnWindowEnabled = checked
+            checked: !!plasmoid.configuration.returnWindowEnabled
+            onToggled: {
+                if (checked) {
+                    if (!plasmoid.configuration.returnWindowStart) {
+                        plasmoid.configuration.returnWindowStart = "16:30";
+                    }
+                    if (!plasmoid.configuration.returnWindowEnd) {
+                        plasmoid.configuration.returnWindowEnd = "18:30";
+                    }
+                }
+                plasmoid.configuration.returnWindowEnabled = checked;
+            }
         }
 
         QQC2.Button {
             id: returnWindowStartButton
-            text: plasmoid.configuration.returnWindowStart
-            enabled: plasmoid.configuration.returnWindowEnabled
+            text: plasmoid.configuration.returnWindowStart || "16:30"
+            enabled: !!plasmoid.configuration.returnWindowEnabled
             onClicked: {
-                var parts = plasmoid.configuration.returnWindowStart.split(":");
-                var d = new Date();
-                d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-                returnWindowStartPopup.value = d;
+                returnWindowStartPopup.value = page.parseTimeToDate(plasmoid.configuration.returnWindowStart, "16:30");
                 returnWindowStartPopup.open();
             }
         }
 
         QQC2.Label {
             text: i18n("to")
-            enabled: plasmoid.configuration.returnWindowEnabled
+            enabled: !!plasmoid.configuration.returnWindowEnabled
         }
 
         QQC2.Button {
             id: returnWindowEndButton
-            text: plasmoid.configuration.returnWindowEnd
-            enabled: plasmoid.configuration.returnWindowEnabled
+            text: plasmoid.configuration.returnWindowEnd || "18:30"
+            enabled: !!plasmoid.configuration.returnWindowEnabled
             onClicked: {
-                var parts = plasmoid.configuration.returnWindowEnd.split(":");
-                var d = new Date();
-                d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-                returnWindowEndPopup.value = d;
+                returnWindowEndPopup.value = page.parseTimeToDate(plasmoid.configuration.returnWindowEnd, "18:30");
                 returnWindowEndPopup.open();
             }
         }
