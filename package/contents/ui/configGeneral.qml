@@ -129,6 +129,31 @@ Kirigami.FormLayout {
         }
     }
 
+    RowLayout {
+        Kirigami.FormData.label: i18n("Avoid:")
+        visible: plasmoid.configuration.travelMode === "DRIVE"
+            || plasmoid.configuration.travelMode === "TWO_WHEELER"
+
+        QQC2.CheckBox {
+            id: avoidTollsCheck
+            text: i18n("Tolls")
+            checked: plasmoid.configuration.avoidTolls
+            onToggled: plasmoid.configuration.avoidTolls = checked
+        }
+        QQC2.CheckBox {
+            id: avoidHighwaysCheck
+            text: i18n("Highways")
+            checked: plasmoid.configuration.avoidHighways
+            onToggled: plasmoid.configuration.avoidHighways = checked
+        }
+        QQC2.CheckBox {
+            id: avoidFerriesCheck
+            text: i18n("Ferries")
+            checked: plasmoid.configuration.avoidFerries
+            onToggled: plasmoid.configuration.avoidFerries = checked
+        }
+    }
+
     Kirigami.Separator {
         Kirigami.FormData.isSection: true
         Kirigami.FormData.label: i18n("Polling")

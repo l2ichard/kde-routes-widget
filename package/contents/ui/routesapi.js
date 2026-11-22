@@ -6,8 +6,8 @@
 var ENDPOINT = "https://routes.googleapis.com/directions/v2:computeRoutes";
 var REQUEST_TIMEOUT_MS = 15000;
 
-// Field mask: duration, distance, polyline, and traffic speed intervals for the map.
-var FIELD_MASK = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals";
+// Field mask: duration, distance, polyline, traffic intervals, fallback info, and geocoding status.
+var FIELD_MASK = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals,fallbackInfo,geocodingResults";
 
 // Travel modes that support traffic-aware routing and traffic-on-polyline.
 var TRAFFIC_AWARE_MODES = ["DRIVE", "TWO_WHEELER"];
@@ -32,8 +32,13 @@ var PATH_WEIGHT = 5;
  * @param {string} opts.origin - free-text address
  * @param {string} opts.destination - free-text address
  * @param {string} opts.travelMode - one of DRIVE, WALK, BICYCLE, TWO_WHEELER, TRANSIT
+ * @param {boolean} [opts.avoidTolls]
+ * @param {boolean} [opts.avoidHighways]
+ * @param {boolean} [opts.avoidFerries]
+ * @param {string} [opts.regionCode] - two-letter ccTLD region bias for address geocoding
  * @param {function(Object)} onSuccess - called with
- *   { durationSeconds, distanceMeters, encodedPolyline, speedReadingIntervals }
+ *   { durationSeconds, distanceMeters, encodedPolyline, speedReadingIntervals,
+ *     trafficFallback, fallbackReason, partialGeocodeOrigin, partialGeocodeDestination }
  * @param {function(Object)} onError - called with { message, status, isNetworkError }
  */
 function computeRoute(opts, onSuccess, onError) {
@@ -103,7 +108,9 @@ function computeRoute(opts, onSuccess, onError) {
             return;
         }
 
-        var route = pickFastestRoute(body.routes);
+        var route = opts.travelMode === "TRANSIT"
+            ? (parseDuration(body.routes[0].duration) !== null ? body.routes[0] : null)
+            : pickFastestRoute(body.routes);
         if (!route) {
             onError({
                 message: "Unexpected response format (missing duration)",
@@ -127,24 +134,61 @@ function computeRoute(opts, onSuccess, onError) {
             );
         }
 
+        var trafficFallback = !!(
+            body.fallbackInfo
+            && body.fallbackInfo.routingMode === "FALLBACK_TRAFFIC_UNAWARE"
+        );
+        var fallbackReason = (body.fallbackInfo && body.fallbackInfo.reason)
+            ? body.fallbackInfo.reason
+            : "";
+
+        var partialGeocodeOrigin = !!(
+            body.geocodingResults
+            && body.geocodingResults.origin
+            && body.geocodingResults.origin.partialMatch
+        );
+        var partialGeocodeDestination = !!(
+            body.geocodingResults
+            && body.geocodingResults.destination
+            && body.geocodingResults.destination.partialMatch
+        );
+
         onSuccess({
             durationSeconds: durationSeconds,
             distanceMeters: route.distanceMeters || 0,
             encodedPolyline: encodedPolyline,
-            speedReadingIntervals: speedReadingIntervals
+            speedReadingIntervals: speedReadingIntervals,
+            trafficFallback: trafficFallback,
+            fallbackReason: fallbackReason,
+            partialGeocodeOrigin: partialGeocodeOrigin,
+            partialGeocodeDestination: partialGeocodeDestination
         });
     };
 
     var requestBody = {
         origin: { address: opts.origin },
         destination: { address: opts.destination },
-        travelMode: opts.travelMode,
-        computeAlternativeRoutes: true
+        travelMode: opts.travelMode
     };
+
+    if (opts.travelMode !== "TRANSIT") {
+        requestBody.computeAlternativeRoutes = true;
+    }
+
+    if (opts.regionCode && /^[a-zA-Z]{2}$/.test(opts.regionCode)) {
+        requestBody.regionCode = opts.regionCode.toLowerCase();
+    }
 
     if (TRAFFIC_AWARE_MODES.indexOf(opts.travelMode) !== -1) {
         requestBody.routingPreference = "TRAFFIC_AWARE_OPTIMAL";
         requestBody.extraComputations = ["TRAFFIC_ON_POLYLINE"];
+        if (opts.avoidTolls || opts.avoidHighways || opts.avoidFerries) {
+            requestBody.routeModifiers = {
+                avoidTolls: !!opts.avoidTolls,
+                avoidHighways: !!opts.avoidHighways,
+                avoidFerries: !!opts.avoidFerries
+            };
+        }
     }
 
     xhr.send(JSON.stringify(requestBody));
