@@ -6,8 +6,8 @@
 var ENDPOINT = "https://routes.googleapis.com/directions/v2:computeRoutes";
 var REQUEST_TIMEOUT_MS = 15000;
 
-// Field mask: duration, distance, polyline, traffic intervals, fallback info, and geocoding status.
-var FIELD_MASK = "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals,fallbackInfo,geocodingResults";
+// Field mask: duration, static duration, distance, polyline, traffic intervals, fallback info, and geocoding status.
+var FIELD_MASK = "routes.duration,routes.staticDuration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals,fallbackInfo,geocodingResults";
 
 // Travel modes that support traffic-aware routing and traffic-on-polyline.
 var TRAFFIC_AWARE_MODES = ["DRIVE", "TWO_WHEELER"];
@@ -37,8 +37,9 @@ var PATH_WEIGHT = 5;
  * @param {boolean} [opts.avoidFerries]
  * @param {string} [opts.regionCode] - two-letter ccTLD region bias for address geocoding
  * @param {function(Object)} onSuccess - called with
- *   { durationSeconds, distanceMeters, encodedPolyline, speedReadingIntervals,
- *     trafficFallback, fallbackReason, partialGeocodeOrigin, partialGeocodeDestination }
+ *   { durationSeconds, staticDurationSeconds, distanceMeters, encodedPolyline,
+ *     speedReadingIntervals, trafficFallback, fallbackReason,
+ *     partialGeocodeOrigin, partialGeocodeDestination }
  * @param {function(Object)} onError - called with { message, status, isNetworkError }
  */
 function computeRoute(opts, onSuccess, onError) {
@@ -121,6 +122,7 @@ function computeRoute(opts, onSuccess, onError) {
         }
 
         var durationSeconds = parseDuration(route.duration);
+        var staticDurationSeconds = parseDuration(route.staticDuration);
 
         var encodedPolyline = "";
         if (route.polyline && route.polyline.encodedPolyline) {
@@ -155,6 +157,7 @@ function computeRoute(opts, onSuccess, onError) {
 
         onSuccess({
             durationSeconds: durationSeconds,
+            staticDurationSeconds: staticDurationSeconds,
             distanceMeters: route.distanceMeters || 0,
             encodedPolyline: encodedPolyline,
             speedReadingIntervals: speedReadingIntervals,

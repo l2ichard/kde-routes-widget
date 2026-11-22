@@ -21,6 +21,7 @@ PlasmoidItem {
     // "error"   -> last request failed
     property string state: "idle"
     property int lastDurationSeconds: 0
+    property int lastStaticDurationSeconds: 0
     property int lastDistanceMeters: 0
     property var lastUpdated: null
     property string lastErrorMessage: ""
@@ -36,6 +37,46 @@ PlasmoidItem {
     readonly property bool isConfigured: credentials.apiKey.length > 0
         && credentials.origin.length > 0
         && credentials.destination.length > 0
+
+    readonly property bool isTrafficAwareMode: plasmoid.configuration.travelMode === "DRIVE"
+        || plasmoid.configuration.travelMode === "TWO_WHEELER"
+
+    readonly property int trafficDelaySeconds: {
+        if (!isTrafficAwareMode || lastTrafficFallback || lastUpdated === null || lastStaticDurationSeconds <= 0) {
+            return 0;
+        }
+        return Math.max(0, lastDurationSeconds - lastStaticDurationSeconds);
+    }
+
+    readonly property int trafficDelayMinutes: Math.round(trafficDelaySeconds / 60)
+
+    // "normal" | "moderate" | "heavy"
+    readonly property string trafficSeverity: {
+        if (trafficDelaySeconds <= 0 || lastStaticDurationSeconds <= 0) {
+            return "normal";
+        }
+        var ratio = trafficDelaySeconds / lastStaticDurationSeconds;
+        if (trafficDelaySeconds >= 600 || (trafficDelaySeconds >= 180 && ratio >= 0.35)) {
+            return "heavy";
+        }
+        if (trafficDelaySeconds >= 300 || (trafficDelaySeconds >= 120 && ratio >= 0.15)) {
+            return "moderate";
+        }
+        return "normal";
+    }
+
+    readonly property color trafficTextColor: {
+        if (root.state !== "ok") {
+            return Kirigami.Theme.textColor;
+        }
+        if (trafficSeverity === "heavy") {
+            return Kirigami.Theme.negativeTextColor;
+        }
+        if (trafficSeverity === "moderate") {
+            return Kirigami.Theme.neutralTextColor;
+        }
+        return Kirigami.Theme.textColor;
+    }
 
     readonly property bool hasMapImage: mapImageUrl.length > 0
 
@@ -63,6 +104,7 @@ PlasmoidItem {
 
     function clearRouteData() {
         root.lastDurationSeconds = 0;
+        root.lastStaticDurationSeconds = 0;
         root.lastDistanceMeters = 0;
         root.lastUpdated = null;
         root.lastErrorMessage = "";
@@ -113,6 +155,7 @@ PlasmoidItem {
             }
             root.activeRequest = null;
             root.lastDurationSeconds = result.durationSeconds;
+            root.lastStaticDurationSeconds = result.staticDurationSeconds !== null ? result.staticDurationSeconds : 0;
             root.lastDistanceMeters = result.distanceMeters;
             root.lastEncodedPolyline = result.encodedPolyline || "";
             root.lastSpeedReadingIntervals = result.speedReadingIntervals || [];
@@ -208,8 +251,14 @@ PlasmoidItem {
     function toolTipText() {
         var label = compactLabelText();
         if (root.lastUpdated !== null && root.state !== "idle") {
+            var delayText = root.trafficDelayMinutes >= 1
+                ? i18n("+%1 min traffic", root.trafficDelayMinutes)
+                : "";
             if (root.state === "error") {
                 return i18n("%1 (last updated %2 — refresh failed)", label, formattedLastUpdated());
+            }
+            if (delayText.length > 0) {
+                return i18n("%1 (%2, updated %3)", label, delayText, formattedLastUpdated());
             }
             return i18n("%1 (updated %2)", label, formattedLastUpdated());
         }
@@ -368,6 +417,7 @@ PlasmoidItem {
 
         PlasmaComponents3.Label {
             text: root.compactLabelText()
+            color: root.trafficTextColor
             visible: root.Plasmoid.formFactor !== PlasmaCore.Types.Vertical
         }
 
@@ -431,6 +481,12 @@ PlasmoidItem {
                             ? "—"
                             : root.formatDuration(root.lastDurationSeconds)
                         font.bold: true
+                    }
+
+                    PlasmaComponents3.Label {
+                        visible: root.state !== "idle" && root.trafficDelayMinutes >= 1
+                        text: i18n("(+%1 min traffic)", root.trafficDelayMinutes)
+                        color: root.trafficTextColor
                     }
 
                     PlasmaComponents3.BusyIndicator {
