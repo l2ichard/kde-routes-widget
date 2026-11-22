@@ -24,6 +24,8 @@ PlasmoidItem {
     property int lastDistanceMeters: 0
     property var lastUpdated: null
     property string lastErrorMessage: ""
+    property bool lastTrafficFallback: false
+    property string lastWarningMessage: ""
     property string lastEncodedPolyline: ""
     property var lastSpeedReadingIntervals: []
     property string mapImageUrl: ""
@@ -64,9 +66,17 @@ PlasmoidItem {
         root.lastDistanceMeters = 0;
         root.lastUpdated = null;
         root.lastErrorMessage = "";
+        root.lastTrafficFallback = false;
+        root.lastWarningMessage = "";
         root.lastEncodedPolyline = "";
         root.lastSpeedReadingIntervals = [];
         root.mapImageUrl = "";
+    }
+
+    function localeRegionCode() {
+        var name = Qt.locale().name || "";
+        var match = name.match(/_([A-Za-z]{2})(?:$|@|\.)/);
+        return match ? match[1].toLowerCase() : "";
     }
 
     function abortActiveRequest() {
@@ -92,7 +102,11 @@ PlasmoidItem {
             apiKey: credentials.apiKey,
             origin: credentials.origin,
             destination: credentials.destination,
-            travelMode: plasmoid.configuration.travelMode
+            travelMode: plasmoid.configuration.travelMode,
+            avoidTolls: plasmoid.configuration.avoidTolls,
+            avoidHighways: plasmoid.configuration.avoidHighways,
+            avoidFerries: plasmoid.configuration.avoidFerries,
+            regionCode: root.localeRegionCode()
         }, function (result) {
             if (seq !== root.requestSeq) {
                 return;
@@ -102,6 +116,21 @@ PlasmoidItem {
             root.lastDistanceMeters = result.distanceMeters;
             root.lastEncodedPolyline = result.encodedPolyline || "";
             root.lastSpeedReadingIntervals = result.speedReadingIntervals || [];
+            root.lastTrafficFallback = !!result.trafficFallback;
+
+            var warnings = [];
+            if (result.trafficFallback) {
+                warnings.push(i18n("Live traffic unavailable; showing historical estimate."));
+            }
+            if (result.partialGeocodeOrigin && result.partialGeocodeDestination) {
+                warnings.push(i18n("Origin and destination addresses were only partially matched."));
+            } else if (result.partialGeocodeOrigin) {
+                warnings.push(i18n("Origin address was only partially matched."));
+            } else if (result.partialGeocodeDestination) {
+                warnings.push(i18n("Destination address was only partially matched."));
+            }
+            root.lastWarningMessage = warnings.join(" ");
+
             root.lastUpdated = new Date();
             root.state = "ok";
             if (root.expanded) {
@@ -250,6 +279,9 @@ PlasmoidItem {
     Connections {
         target: plasmoid.configuration
         function onTravelModeChanged() { root.handleRouteConfigChanged(); }
+        function onAvoidTollsChanged() { root.handleRouteConfigChanged(); }
+        function onAvoidHighwaysChanged() { root.handleRouteConfigChanged(); }
+        function onAvoidFerriesChanged() { root.handleRouteConfigChanged(); }
         function onCredentialsRevisionChanged() { root.handleRouteConfigChanged(); }
         function onRefreshIntervalMinutesChanged() {
             if (refreshTimer.running) {
@@ -402,9 +434,23 @@ PlasmoidItem {
                         if (root.state === "idle") return i18n("Outside polling window");
                         if (root.state === "error") return i18n("Error");
                         if (root.state === "loading" && root.lastUpdated === null) return i18n("Loading…");
+                        if (root.lastTrafficFallback) return i18n("OK (no live traffic)");
                         return i18n("OK");
                     }
-                    color: root.state === "error" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                    color: {
+                        if (root.state === "error") return Kirigami.Theme.negativeTextColor;
+                        if (root.state === "ok" && root.lastWarningMessage.length > 0) return Kirigami.Theme.neutralTextColor;
+                        return Kirigami.Theme.textColor;
+                    }
+                }
+
+                PlasmaComponents3.Label {
+                    visible: root.state === "ok" && root.lastWarningMessage.length > 0
+                    Kirigami.FormData.label: i18n("Note:")
+                    text: root.lastWarningMessage
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                    color: Kirigami.Theme.neutralTextColor
                 }
 
                 PlasmaComponents3.Label {

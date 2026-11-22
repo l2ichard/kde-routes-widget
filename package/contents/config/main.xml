@@ -6,6 +6,15 @@
         <entry name="travelMode" type="String">
             <default>DRIVE</default>
         </entry>
+        <entry name="avoidTolls" type="Bool">
+            <default>false</default>
+        </entry>
+        <entry name="avoidHighways" type="Bool">
+            <default>false</default>
+        </entry>
+        <entry name="avoidFerries" type="Bool">
+            <default>false</default>
+        </entry>
         <entry name="refreshIntervalMinutes" type="Int">
             <default>10</default>
         </entry>
