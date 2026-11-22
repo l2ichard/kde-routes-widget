@@ -14,6 +14,15 @@ var TRAFFIC_AWARE_MODES = ["DRIVE", "TWO_WHEELER"];
 
 var STATIC_MAP_ENDPOINT = "https://maps.googleapis.com/maps/api/staticmap";
 var STATIC_MAP_URL_MAX_LENGTH = 16384;
+var GOOGLE_MAPS_DIR_ENDPOINT = "https://www.google.com/maps/dir/";
+
+var MAPS_URL_TRAVEL_MODES = {
+    DRIVE: "driving",
+    TWO_WHEELER: "driving",
+    WALK: "walking",
+    BICYCLE: "bicycling",
+    TRANSIT: "transit"
+};
 
 // Google Maps-style traffic colors (ARGB hex for Static Maps path=color).
 var TRAFFIC_COLORS = {
@@ -206,6 +215,31 @@ function computeRoute(opts, onSuccess, onError) {
             xhr.abort();
         }
     };
+}
+
+/**
+ * Builds a Google Maps web directions URL for opening the route in a browser.
+ *
+ * @param {Object} opts
+ * @param {string} opts.origin
+ * @param {string} opts.destination
+ * @param {string} [opts.travelMode]
+ * @returns {string}
+ */
+function googleMapsDirectionsUrl(opts) {
+    if (!opts || !opts.origin || !opts.destination) {
+        return "";
+    }
+    var params = [
+        "api=1",
+        "origin=" + encodeURIComponent(opts.origin),
+        "destination=" + encodeURIComponent(opts.destination)
+    ];
+    var mode = MAPS_URL_TRAVEL_MODES[opts.travelMode];
+    if (mode) {
+        params.push("travelmode=" + mode);
+    }
+    return GOOGLE_MAPS_DIR_ENDPOINT + "?" + params.join("&");
 }
 
 /**
