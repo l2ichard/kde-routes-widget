@@ -50,7 +50,7 @@ Kirigami.FormLayout {
 
     QQC2.TextField {
         id: originField
-        Kirigami.FormData.label: i18n("From:")
+        Kirigami.FormData.label: i18n("Home:")
         placeholderText: i18n("e.g. 221B Baker Street, London")
         text: credentials.origin
         onTextChanged: {
@@ -67,7 +67,7 @@ Kirigami.FormLayout {
     }
 
     RowLayout {
-        Kirigami.FormData.label: i18n("To:")
+        Kirigami.FormData.label: i18n("Work:")
 
         QQC2.TextField {
             id: destinationField
@@ -91,7 +91,7 @@ Kirigami.FormLayout {
             id: swapAddressesButton
             icon.name: "exchange-positions"
             enabled: credentials.origin.length > 0 || credentials.destination.length > 0
-            QQC2.ToolTip.text: i18n("Swap From and To")
+            QQC2.ToolTip.text: i18n("Swap Home and Work")
             QQC2.ToolTip.visible: hovered
             onClicked: {
                 var oldOrigin = credentials.origin;
@@ -200,7 +200,7 @@ Kirigami.FormLayout {
 
     RowLayout {
         Kirigami.FormData.label: plasmoid.configuration.returnWindowEnabled
-            ? i18n("Outbound (From → To):")
+            ? i18n("Home → Work:")
             : i18n("Active time window:")
 
         QQC2.Button {
@@ -221,7 +221,7 @@ Kirigami.FormLayout {
     }
 
     RowLayout {
-        Kirigami.FormData.label: i18n("Return (To → From):")
+        Kirigami.FormData.label: i18n("Work → Home:")
 
         QQC2.CheckBox {
             id: returnWindowCheck
