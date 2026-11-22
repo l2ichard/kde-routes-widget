@@ -229,6 +229,44 @@ PlasmoidItem {
         }
     }
 
+    function handleRouteConfigChanged() {
+        credentials.sync();
+        root.abortActiveRequest();
+        root.clearRouteData();
+        root.manualRefreshOutsideWindow = false;
+        if (!root.isConfigured) {
+            refreshTimer.stop();
+            root.state = "idle";
+            return;
+        }
+        if (root.currentlyInWindow()) {
+            root.refreshAndResetTimer(false);
+        } else {
+            refreshTimer.stop();
+            root.state = "idle";
+        }
+    }
+
+    Connections {
+        target: plasmoid.configuration
+        function onTravelModeChanged() { root.handleRouteConfigChanged(); }
+        function onCredentialsRevisionChanged() { root.handleRouteConfigChanged(); }
+        function onRefreshIntervalMinutesChanged() {
+            if (refreshTimer.running) {
+                refreshTimer.restart();
+            }
+        }
+        function onWindowStartChanged() { root.checkWindowTransition(); }
+        function onWindowEndChanged() { root.checkWindowTransition(); }
+        function onActiveMondayChanged() { root.checkWindowTransition(); }
+        function onActiveTuesdayChanged() { root.checkWindowTransition(); }
+        function onActiveWednesdayChanged() { root.checkWindowTransition(); }
+        function onActiveThursdayChanged() { root.checkWindowTransition(); }
+        function onActiveFridayChanged() { root.checkWindowTransition(); }
+        function onActiveSaturdayChanged() { root.checkWindowTransition(); }
+        function onActiveSundayChanged() { root.checkWindowTransition(); }
+    }
+
     // Minute-granularity check for window open/close transitions.
     Timer {
         id: windowCheckTimer
