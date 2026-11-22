@@ -210,6 +210,17 @@ PlasmoidItem {
         });
     }
 
+    function openRouteInBrowser() {
+        var url = RoutesApi.googleMapsDirectionsUrl({
+            origin: root.effectiveOrigin,
+            destination: root.effectiveDestination,
+            travelMode: plasmoid.configuration.travelMode
+        });
+        if (url.length > 0) {
+            Qt.openUrlExternally(url);
+        }
+    }
+
     function updateMapImageUrl() {
         if (!root.isConfigured || root.lastEncodedPolyline.length === 0) {
             root.mapImageUrl = "";
@@ -619,6 +630,17 @@ PlasmoidItem {
                 Layout.leftMargin: Kirigami.Units.largeSpacing
                 Layout.rightMargin: Kirigami.Units.largeSpacing
                 Layout.bottomMargin: Kirigami.Units.smallSpacing
+
+                MouseArea {
+                    id: mapClickArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.openRouteInBrowser()
+                }
+
+                QQC2.ToolTip.visible: mapClickArea.containsMouse
+                QQC2.ToolTip.text: i18n("Open route in Google Maps")
             }
 
             PlasmaComponents3.BusyIndicator {
