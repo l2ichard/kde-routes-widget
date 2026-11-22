@@ -14,14 +14,23 @@ Kirigami.FormLayout {
         id: credentials
     }
 
-    function parseTimeToDate(timeText, fallback) {
+    function parseTimeParts(timeText, fallback) {
         var text = (typeof timeText === "string" && /^\d{1,2}:\d{2}$/.test(timeText))
             ? timeText
             : fallback;
         var parts = text.split(":");
-        var d = new Date();
-        d.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
-        return d;
+        return {
+            hours: parseInt(parts[0], 10),
+            minutes: parseInt(parts[1], 10)
+        };
+    }
+
+    function openTimePicker(configKey, fallback) {
+        var parts = parseTimeParts(plasmoid.configuration[configKey], fallback);
+        timePickerDialog.targetKey = configKey;
+        timePicker.hours = parts.hours;
+        timePicker.minutes = parts.minutes;
+        timePickerDialog.open();
     }
 
     function notifyCredentialsChanged() {
@@ -206,10 +215,7 @@ Kirigami.FormLayout {
         QQC2.Button {
             id: windowStartButton
             text: plasmoid.configuration.windowStart || "07:00"
-            onClicked: {
-                windowStartPopup.value = page.parseTimeToDate(plasmoid.configuration.windowStart, "07:00");
-                windowStartPopup.open();
-            }
+            onClicked: page.openTimePicker("windowStart", "07:00")
         }
 
         QQC2.Label {
@@ -219,10 +225,7 @@ Kirigami.FormLayout {
         QQC2.Button {
             id: windowEndButton
             text: plasmoid.configuration.windowEnd || "19:00"
-            onClicked: {
-                windowEndPopup.value = page.parseTimeToDate(plasmoid.configuration.windowEnd, "19:00");
-                windowEndPopup.open();
-            }
+            onClicked: page.openTimePicker("windowEnd", "19:00")
         }
     }
 
@@ -249,10 +252,7 @@ Kirigami.FormLayout {
             id: returnWindowStartButton
             text: plasmoid.configuration.returnWindowStart || "16:30"
             enabled: !!plasmoid.configuration.returnWindowEnabled
-            onClicked: {
-                returnWindowStartPopup.value = page.parseTimeToDate(plasmoid.configuration.returnWindowStart, "16:30");
-                returnWindowStartPopup.open();
-            }
+            onClicked: page.openTimePicker("returnWindowStart", "16:30")
         }
 
         QQC2.Label {
@@ -264,50 +264,31 @@ Kirigami.FormLayout {
             id: returnWindowEndButton
             text: plasmoid.configuration.returnWindowEnd || "18:30"
             enabled: !!plasmoid.configuration.returnWindowEnabled
-            onClicked: {
-                returnWindowEndPopup.value = page.parseTimeToDate(plasmoid.configuration.returnWindowEnd, "18:30");
-                returnWindowEndPopup.open();
+            onClicked: page.openTimePicker("returnWindowEnd", "18:30")
+        }
+    }
+
+    QQC2.Dialog {
+        id: timePickerDialog
+        property string targetKey: ""
+
+        title: i18n("Select time")
+        modal: true
+        anchors.centerIn: QQC2.Overlay.overlay
+        parent: QQC2.Overlay.overlay
+        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+
+        contentItem: KirigamiDateTime.TimePicker {
+            id: timePicker
+        }
+
+        onAccepted: {
+            if (targetKey.length === 0) {
+                return;
             }
-        }
-    }
-
-    KirigamiDateTime.TimePopup {
-        id: windowStartPopup
-        parent: page.Window.window?.contentItem ?? page
-        onAccepted: {
-            var h = String(value.getHours()).padStart(2, "0");
-            var m = String(value.getMinutes()).padStart(2, "0");
-            plasmoid.configuration.windowStart = h + ":" + m;
-        }
-    }
-
-    KirigamiDateTime.TimePopup {
-        id: windowEndPopup
-        parent: page.Window.window?.contentItem ?? page
-        onAccepted: {
-            var h = String(value.getHours()).padStart(2, "0");
-            var m = String(value.getMinutes()).padStart(2, "0");
-            plasmoid.configuration.windowEnd = h + ":" + m;
-        }
-    }
-
-    KirigamiDateTime.TimePopup {
-        id: returnWindowStartPopup
-        parent: page.Window.window?.contentItem ?? page
-        onAccepted: {
-            var h = String(value.getHours()).padStart(2, "0");
-            var m = String(value.getMinutes()).padStart(2, "0");
-            plasmoid.configuration.returnWindowStart = h + ":" + m;
-        }
-    }
-
-    KirigamiDateTime.TimePopup {
-        id: returnWindowEndPopup
-        parent: page.Window.window?.contentItem ?? page
-        onAccepted: {
-            var h = String(value.getHours()).padStart(2, "0");
-            var m = String(value.getMinutes()).padStart(2, "0");
-            plasmoid.configuration.returnWindowEnd = h + ":" + m;
+            var h = String(timePicker.hours).padStart(2, "0");
+            var m = String(timePicker.minutes).padStart(2, "0");
+            plasmoid.configuration[targetKey] = h + ":" + m;
         }
     }
 
